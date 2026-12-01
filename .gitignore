@@ -1,3 +1,9 @@
+node_modules/
+build/
+dist/player/
+player/bin/
+player/obj/
+
 # Local VLC logs or scratch files
 vlc-*.log
 vlc-out.txt

@@ -9,7 +9,7 @@
 # exist in the repo settings (Settings → Secrets and variables → Actions):
 #   variables: SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG, SIGNPATH_SIGNING_POLICY_SLUG
 #   secret:    SIGNPATH_API_TOKEN
-# Until then the exes are released unsigned. See vlc-redesign/CODE_SIGNING.md.
+# Until then the exes are released unsigned. See CODE_SIGNING.md.
 #
 # Store identity (from Partner Center → Product identity) for the MSIX, as variables:
 #   STORE_IDENTITY_NAME, STORE_PUBLISHER, STORE_PUBLISHER_DISPLAY_NAME, STORE_DISPLAY_NAME
@@ -38,7 +38,6 @@ jobs:
     defaults:
       run:
         shell: pwsh
-        working-directory: vlc-redesign
     steps:
       - uses: actions/checkout@v4
 
@@ -79,7 +78,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: store-msix
-          path: vlc-redesign/build/msix/*.msix
+          path: build/msix/*.msix
           if-no-files-found: error
 
       - name: Upload unsigned exes
@@ -87,7 +86,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: unsigned-exes
-          path: vlc-redesign/build/unsigned/*.exe
+          path: build/unsigned/*.exe
           if-no-files-found: error
 
       - name: Sign exes (SignPath)
@@ -100,7 +99,7 @@ jobs:
           signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
           github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
           wait-for-completion: true
-          output-artifact-directory: vlc-redesign/build/signed
+          output-artifact-directory: build/signed
 
       - name: Collect release files
         run: |
@@ -118,7 +117,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: release-files
-          path: vlc-redesign/build/release/*
+          path: build/release/*
 
       - name: Publish GitHub release
         if: ${{ github.event_name == 'push' || github.event.inputs.publish == 'true' }}

@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Ideas are welcome. It helps to check the "Not built yet" list in the [README](https://github.com/Sayandeep1013/vlc-skins/blob/main/vlc-redesign/README.md#not-built-yet) first.
+        Ideas are welcome. It helps to check the "Not built yet" list in the [README](https://github.com/Sayandeep1013/vlc-redesign/blob/main/README.md#not-built-yet) first.
   - type: textarea
     id: problem
     attributes:

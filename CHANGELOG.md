@@ -1,6 +1,11 @@
 # Changelog
 
-All notable changes to VLC Redesign. Downloads are on the [releases page](https://github.com/Sayandeep1013/vlc-skins/releases).
+All notable changes to VLC Redesign. Downloads are on the [releases page](https://github.com/Sayandeep1013/vlc-redesign/releases).
+
+## [Unreleased]
+
+### Changed
+- VLC Redesign has its own repository now: [Sayandeep1013/vlc-redesign](https://github.com/Sayandeep1013/vlc-redesign) (it used to live in `vlc-skins`, which redirects here). The VLC skins moved to [vlc-skin-collection](https://github.com/Sayandeep1013/vlc-skin-collection).
 
 ## [1.2.0] - 2026-10-13
 
@@ -22,7 +27,7 @@ A redesigned Effects and Filters panel.
 ### Fixed
 - The keyboard shortcuts list (F1) showed player settings on Ctrl+E. It now lists the VLC Tools shortcuts, with player settings on Ctrl+Shift+E.
 
-[1.2.0]: https://github.com/Sayandeep1013/vlc-skins/releases/tag/v1.2.0
+[1.2.0]: https://github.com/Sayandeep1013/vlc-redesign/releases/tag/v1.2.0
 
 ## [1.1.0] - 2026-10-13
 
@@ -68,5 +73,5 @@ First release.
 - Your VLC hotkeys and settings from `vlcrc`, including VLC's arrow-key behaviour.
 - Explorer *Open with* registration.
 
-[1.1.0]: https://github.com/Sayandeep1013/vlc-skins/releases/tag/v1.1.0
-[1.0.1]: https://github.com/Sayandeep1013/vlc-skins/releases/tag/v1.0.1
+[1.1.0]: https://github.com/Sayandeep1013/vlc-redesign/releases/tag/v1.1.0
+[1.0.1]: https://github.com/Sayandeep1013/vlc-redesign/releases/tag/v1.0.1

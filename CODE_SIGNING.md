@@ -4,7 +4,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 
 ## What gets signed
 
-Only the release executables of VLC Redesign (`VLC-Redesign-<version>-win-x64.exe` and `VLC-Redesign-<version>-win-x64-small.exe`). They are built from this repository's source by the GitHub Actions workflow [`vlc-redesign-release.yml`](../.github/workflows/vlc-redesign-release.yml). Nothing built on a personal machine is signed.
+Only the release executables of VLC Redesign (`VLC-Redesign-<version>-win-x64.exe` and `VLC-Redesign-<version>-win-x64-small.exe`). They are built from this repository's source by the GitHub Actions workflow [`vlc-redesign-release.yml`](.github/workflows/vlc-redesign-release.yml). Nothing built on a personal machine is signed.
 
 The Microsoft Store package (`.msix`) is signed by Microsoft through the Store and isn't part of this policy.
 

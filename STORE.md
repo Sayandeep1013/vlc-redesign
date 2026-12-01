@@ -42,7 +42,7 @@ Store versions must increase with every submission, and the last number must be 
 - **Packages:** upload the `.msix`.
 - **Properties:**
   - Category: Music & video (or Photo & video).
-  - Privacy policy URL: https://github.com/Sayandeep1013/vlc-skins/blob/main/vlc-redesign/PRIVACY.md
+  - Privacy policy URL: https://github.com/Sayandeep1013/vlc-redesign/blob/main/PRIVACY.md
   - Under *Product declarations*, mention that the app requires VLC media player.
 - **Age ratings:** complete the questionnaire. It's a media player with no user-generated content of its own.
 - **Restricted capability `runFullTrust`:** required for desktop apps. Justification: *"Desktop (WPF) media player; uses the user's installed VLC media player engine (libVLC) for playback."*

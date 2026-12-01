@@ -26,7 +26,7 @@ param(
   [switch]$Register
 )
 $ErrorActionPreference = "Stop"
-$root = Resolve-Path "$PSScriptRoot\..\.."            # vlc-redesign/
+$root = Resolve-Path "$PSScriptRoot\..\.."            # repository root
 $out = Join-Path $root "build\msix"
 $layout = Join-Path $out "layout"
 

@@ -16,4 +16,4 @@ VLC Redesign does not collect, store or send any personal data. It has no accoun
 
 Nothing is sent anywhere else.
 
-Questions: open an issue at https://github.com/Sayandeep1013/vlc-skins/issues.
+Questions: open an issue at https://github.com/Sayandeep1013/vlc-redesign/issues.
