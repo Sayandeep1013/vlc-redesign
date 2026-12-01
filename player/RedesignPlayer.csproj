@@ -13,7 +13,7 @@
     <RootNamespace>RedesignPlayer</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\cone.ico</ApplicationIcon>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <!-- The UI is English; skip WPF's translated resource DLLs (smaller downloads). -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <Product>VLC Redesign</Product>
@@ -27,6 +27,14 @@
          VideoLAN.LibVLC.Windows package: same engine, same plugins, same version. -->
     <PackageReference Include="LibVLCSharp" Version="3.9.1" />
     <PackageReference Include="LibVLCSharp.WPF" Version="3.9.1" />
+  </ItemGroup>
+
+  <!-- The OpenSubtitles API key for online subtitle search, kept out of the source. Release
+       builds get it from the repository secret OPENSUBTITLES_API_KEY (an environment variable,
+       which MSBuild reads as this property); locally, -p:OpenSubtitlesApiKey=... or the
+       VLC_REDESIGN_OPENSUBTITLES_KEY environment variable at run time. -->
+  <ItemGroup Condition="'$(OpenSubtitlesApiKey)' != ''">
+    <AssemblyMetadata Include="OpenSubtitlesApiKey" Value="$(OpenSubtitlesApiKey)" />
   </ItemGroup>
 
   <ItemGroup>

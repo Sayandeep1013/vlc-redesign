@@ -17,6 +17,13 @@ public sealed class AppSettings
     public bool Waveform { get; set; } = true;
     public bool AlwaysOnTop { get; set; }
     public EffectsState Effects { get; set; } = new();
+    /// <summary>Keep a Start menu shortcut (off once the user removes it from the ⋯ menu).</summary>
+    public bool StartMenu { get; set; } = true;
+    // Online subtitle search (OpenSubtitles.com).
+    public string SubLanguage { get; set; } = "";
+    public string OpenSubtitlesUser { get; set; } = "";
+    /// <summary>The account password, encrypted for this Windows user (DPAPI), base64.</summary>
+    public string OpenSubtitlesPassword { get; set; } = "";
 
     // VLC_REDESIGN_SETTINGS points test runs at a scratch file so they never touch real settings.
     static string FilePath => Environment.GetEnvironmentVariable("VLC_REDESIGN_SETTINGS") is { Length: > 0 } custom ? custom : Path.Combine(

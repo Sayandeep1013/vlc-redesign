@@ -61,7 +61,7 @@ Get it from the **[latest release](https://github.com/Sayandeep1013/vlc-redesign
 
 Then:
 
-1. Put the exe somewhere permanent, for example `%LOCALAPPDATA%\Programs\VLC Redesign\`, and run it.
+1. Put the exe somewhere permanent, for example `%LOCALAPPDATA%\Programs\VLC Redesign\`, and run it. The first launch adds *VLC Redesign* to the Start menu, so from then on you can open it from Start or Windows Search.
 2. If Windows shows a SmartScreen notice, choose *More info* → *Run anyway* ([why?](#why-does-windows-show-a-smartscreen-warning)).
 3. Optional: `⋯` → *Add to Explorer's Open with* so you can right-click a video or song → *Open with* → *VLC Redesign*.
 
@@ -90,6 +90,16 @@ A Microsoft Store version is planned ([STORE.md](STORE.md)). Store installs have
 Frames come from a hidden, silent second player. It first builds a storyboard across the whole file, coarse to fine, so previews show up within a second or two. Then it decodes the exact frame wherever you pause the pointer.
 
 </details>
+
+### Subtitles online
+
+*Subtitles → Search online…* (also in the `⋯` menu and the Subtitles tab of Player settings) finds subtitles for what's playing on [OpenSubtitles.com](https://www.opensubtitles.com).
+
+- **It searches for you.** The search is filled in from the file name: `Severance.S01E04.1080p.WEB.mkv` becomes *Severance S01E04*, and `Dune.Part.Two.2024.2160p.mkv` becomes *Dune Part Two* from 2024. You can edit it and press <kbd>Enter</kbd>.
+- **Exact matches first.** The file's OpenSubtitles hash finds subtitles timed for your exact release; those are marked *Matches your file*. Each result shows its downloads and rating, and whether it's SDH or machine-translated.
+- **One click to load.** Pick a result and it plays straight away. It's saved next to the video as `Movie.en.srt`, so VLC Redesign and VLC both load it by themselves next time.
+- **Your language.** It starts with VLC's preferred subtitle language (or your Windows language). The language button switches it, or searches all languages.
+- **Downloads.** Searching is free. Downloads have a daily limit (100 a day without an account when this was written), and the panel shows how many are left. Sign in with a free OpenSubtitles account at the bottom of the panel for more.
 
 ### VLC's Tools
 
@@ -142,6 +152,7 @@ In the `⋯` menu and the right-click menu, with the same names, ranges and defa
 ### Windows integration
 
 - **Open with**: `⋯` → *Add to Explorer's Open with* puts *VLC Redesign* in the right-click → *Open with* menu for video and audio files. It's per-user, needs no admin rights and never changes your default app. *Remove from Explorer's Open with* undoes it. From the command line: `--register-open-with` / `--unregister-open-with`.
+- **Start menu**: the first launch adds a per-user *VLC Redesign* shortcut to the Start menu, so Windows Search finds it. If you move the exe, the shortcut follows the next time you open it. `⋯` → *Remove from Start Menu* takes it out and keeps it out; *Add to Start Menu* puts it back.
 - Double-click the video for fullscreen and drag it to move the window. Resize from any edge. Snap and maximize work as usual.
 
 ## Keyboard shortcuts
@@ -185,10 +196,11 @@ No. It only **reads** your `vlcrc` (hotkeys, jump sizes, volume, snapshot folder
 
 #### Where are its settings and logs stored?
 
-- Player state (window position, volume, waveform setting): `%APPDATA%\VLC-Redesign\player.json`
+- Player state (window position, volume, waveform setting, subtitle language): `%APPDATA%\VLC-Redesign\player.json`
+- Downloaded subtitles: next to the video, or `%LOCALAPPDATA%\VLC-Redesign\Subtitles` when that folder is read-only
 - Error log: `%TEMP%\vlc-redesign-player.log`
 
-It collects no data and has no telemetry. See [PRIVACY.md](PRIVACY.md).
+It collects no data and has no telemetry. It only goes online by itself when you search for subtitles; see [PRIVACY.md](PRIVACY.md).
 
 #### Something's wrong. How do I report it?
 
@@ -208,6 +220,8 @@ dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile
 
 Icons are generated from Lucide by `player/tools/gen-icons.mjs` (writes `Themes/Icons.xaml`), and the app icon by `player/tools/gen-assets.mjs`.
 
+Online subtitle search needs an [OpenSubtitles API key](https://www.opensubtitles.com/en/consumers) (free). It's kept out of the source: pass it to the build with `-p:OpenSubtitlesApiKey=<key>`, or set `VLC_REDESIGN_OPENSUBTITLES_KEY` when you run the app. Release builds get it from the repository secret `OPENSUBTITLES_API_KEY`. Without a key, everything else works and the search panel says it isn't set up.
+
 <details>
 <summary>Code layout</summary>
 <br>
@@ -222,7 +236,8 @@ Icons are generated from Lucide by `player/tools/gen-icons.mjs` (writes `Themes/
 | `player/Core/VlcVars.cs` | Calls into libvlccore to set those variables on the live audio/video outputs, as VLC's own window does |
 | `player/Core/Thumbnails.cs` | Seek-bar preview frames (storyboard + exact frames on demand) |
 | `player/Core/Waveform.cs` | Decodes audio with libVLC into peaks for the waveform seek bar |
-| `player/Core/ShellIntegration.cs` | Explorer *Open with* registration (HKCU) |
+| `player/Core/ShellIntegration.cs` | Explorer *Open with* registration (HKCU) and the Start menu shortcut |
+| `player/Core/OpenSubtitles.cs`, `player/MainWindow.Subtitles.cs` | Online subtitle search: the OpenSubtitles API, file-name parsing, the file hash and the panel |
 | `player/UI/Controls.cs` | Seek bar (incl. waveform and preview card), cone volume, icons |
 
 </details>

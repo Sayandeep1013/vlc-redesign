@@ -171,7 +171,10 @@
                   <StackPanel x:Name="PaneSubs" Visibility="Collapsed">
                     <TextBlock Text="Subtitle track" Foreground="{StaticResource TextDim}" FontSize="12" Margin="2,6,0,4"/>
                     <StackPanel x:Name="SubTracks"/>
-                    <Button Content="Add subtitle file…" Style="{StaticResource FlatButton}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="AddSubtitle_Click"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                      <Button Content="Add subtitle file…" Style="{StaticResource FlatButton}" Margin="0,0,8,0" Click="AddSubtitle_Click"/>
+                      <Button Content="Search online…" Style="{StaticResource FlatButton}" Click="SubSearchOpen_Click"/>
+                    </StackPanel>
                     <TextBlock Text="Subtitle delay" Foreground="{StaticResource TextDim}" FontSize="12" Margin="2,18,0,6"/>
                     <DockPanel>
                       <Button DockPanel.Dock="Right" Content="Reset" Style="{StaticResource FlatButton}" Padding="10,5" Margin="10,0,0,0" Click="SubDelayReset_Click"/>
@@ -288,6 +291,34 @@
               <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource Divider}" Margin="12,0"/>
               <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,10,14,14">
                 <StackPanel x:Name="InfoHost"/>
+              </ScrollViewer>
+            </DockPanel>
+
+            <!-- Subtitles → Search online (OpenSubtitles.com), built in MainWindow.Subtitles.cs -->
+            <DockPanel x:Name="SubSearchPane" Visibility="Collapsed">
+              <StackPanel DockPanel.Dock="Top" Margin="16,14,14,0">
+                <TextBlock Text="Find subtitles online" FontSize="14" Foreground="{StaticResource IconHi}"/>
+                <TextBlock Text="From OpenSubtitles.com" FontSize="11.5" Foreground="{StaticResource TextFaint}" Margin="0,1,0,12"/>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Background="{StaticResource Accent}" Margin="8,0,0,0"
+                          Padding="11,7" ToolTip="Search (Enter)" Click="SubSearchGo_Click">
+                    <ui:IconView Data="{StaticResource Icon.Search}" Size="16" Foreground="#111111"/>
+                  </Button>
+                  <TextBox x:Name="SubQuery" Style="{StaticResource DarkText}" KeyDown="SubQuery_KeyDown" ToolTip="Title, with S01E02 for an episode"/>
+                </DockPanel>
+                <DockPanel Margin="0,8,0,0">
+                  <Button x:Name="SubLangButton" Style="{StaticResource FlatButton}" Padding="10,5" Click="SubLang_Click"/>
+                  <TextBlock x:Name="SubHashHint" Text="Exact matches for your file come first" FontSize="11" Foreground="{StaticResource TextFaint}"
+                             VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+                <TextBlock x:Name="SubStatus" FontSize="12" Foreground="{StaticResource TextDim}" TextWrapping="Wrap" Margin="2,12,0,8"/>
+              </StackPanel>
+              <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Divider}" BorderThickness="0,1,0,0" Margin="12,0">
+                <StackPanel x:Name="SubAccount" Margin="4,10,2,12"/>
+              </Border>
+              <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource Divider}" Margin="12,0"/>
+              <ScrollViewer x:Name="SubScroll" VerticalScrollBarVisibility="Auto" Padding="6,6,6,6">
+                <StackPanel x:Name="SubResults"/>
               </ScrollViewer>
             </DockPanel>
 

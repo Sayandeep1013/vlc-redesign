@@ -11,6 +11,10 @@
 #   secret:    SIGNPATH_API_TOKEN
 # Until then the exes are released unsigned. See CODE_SIGNING.md.
 #
+# Online subtitle search needs an OpenSubtitles API key (free, from opensubtitles.com/consumers),
+# as the secret OPENSUBTITLES_API_KEY. It's built into the exes and the MSIX; without it the
+# release still builds, and the search panel says it isn't set up.
+#
 # Store identity (from Partner Center → Product identity) for the MSIX, as variables:
 #   STORE_IDENTITY_NAME, STORE_PUBLISHER, STORE_PUBLISHER_DISPLAY_NAME, STORE_DISPLAY_NAME
 
@@ -35,6 +39,9 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      # MSBuild reads environment variables as properties: $(OpenSubtitlesApiKey) in the csproj.
+      OpenSubtitlesApiKey: ${{ secrets.OPENSUBTITLES_API_KEY }}
     defaults:
       run:
         shell: pwsh

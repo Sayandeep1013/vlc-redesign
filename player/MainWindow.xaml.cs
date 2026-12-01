@@ -133,6 +133,18 @@ public partial class MainWindow : Window
         _tick.Start();
         UpdateUi();
         StartDebugBridge();
+        EnsureStartMenu();
+    }
+
+    // Puts the app in the Start menu (and so in Windows Search), unless the user removed it.
+    // Test runs (VLC_REDESIGN_SETTINGS) leave the real Start menu alone unless they point
+    // VLC_REDESIGN_START_MENU_DIR somewhere else.
+    void EnsureStartMenu()
+    {
+        if (!_settings.StartMenu) return;
+        if (Environment.GetEnvironmentVariable("VLC_REDESIGN_SETTINGS") is { Length: > 0 } && Environment.GetEnvironmentVariable("VLC_REDESIGN_START_MENU_DIR") is not { Length: > 0 }) return;
+        try { ShellIntegration.EnsureStartMenuShortcut(); }
+        catch (Exception ex) { App.LogError(ex); }
     }
 
     // ------------------------------------------------------------------ debug bridge
@@ -197,6 +209,14 @@ public partial class MainWindow : Window
             case "side": OpenSide(arg switch { "queue" => QueuePane, "keys" => KeysPane, _ => SettingsPane }); break;
             case "tab": (arg switch { "subs" => TabSubs, "audio" => TabAudio, "video" => TabVideo, _ => TabPlayback }).IsChecked = true; break;
             case "closeside": CloseSide(); break;
+            // Online subtitles: subsearch [query], subdemo (fake results), subparse <name> (writes <file>.parse)
+            case "subsearch": OpenSubSearch(arg.Length > 0 ? arg : null); break;
+            case "subdemo": SubDemo(); break;
+            case "subsignin": _subSignInOpen = true; BuildSubAccount(); break;
+            case "subpick": { var row = SubResults.Children.OfType<Button>().ElementAt(int.Parse(arg)); _ = PickSubtitleAsync((SubtitleResult)row.Tag, row); break; }
+            // "subsave <srt file>": saves it the way a download is saved, then loads it (writes <file>.saved)
+            case "subsave": { var path = SaveSubtitle(File.ReadAllBytes(arg), "x.srt", "en"); AddSubtitle(path); File.WriteAllText(Environment.GetEnvironmentVariable("VLC_REDESIGN_DEBUG") + ".saved", path); break; }
+            case "subparse": File.AppendAllText(Environment.GetEnvironmentVariable("VLC_REDESIGN_DEBUG") + ".parse", $"{arg} => {SubtitleQuery.Parse(arg)}{Environment.NewLine}"); break;
             case "do": Do(arg, "Test"); break;
             case "url": ShowUrlBox(); break;
             case "closeurl": UrlBox.Visibility = Visibility.Collapsed; break;
@@ -882,6 +902,7 @@ public partial class MainWindow : Window
         UpdateUi();
         ShowChrome();
         if (Side.Visibility == Visibility.Visible) RefreshSidebar();
+        if (Side.Visibility == Visibility.Visible && SubSearchPane.Visibility == Visibility.Visible) OpenSubSearch();
     }
 
     void OnSeek(double pos, bool final)
@@ -950,7 +971,7 @@ public partial class MainWindow : Window
 
     void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.OriginalSource is TextBox) return;
+        if (e.OriginalSource is TextBox or PasswordBox) return;
         // Arrows belong to a focused slider or queue list; everywhere else they seek / set volume.
         if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down && e.OriginalSource is Slider or ListBoxItem or ListBox) return;
         var action = _keys.Match(e, out var pressed);
@@ -1159,6 +1180,7 @@ public partial class MainWindow : Window
         m.Items.Add(Item("Open Folder…", OpenFolder, "Ctrl+F", "Folder"));
         m.Items.Add(Item("Open Network Stream…", ShowUrlBox, "Ctrl+N", "Network"));
         m.Items.Add(Item("Add Subtitle File…", AddSubtitleFile, "", "Subtitles", enabled: _player.HasMedia));
+        m.Items.Add(Item("Search Subtitles Online…", () => OpenSubSearch(), "", "Search", enabled: _player.HasMedia));
         m.Items.Add(new Separator());
         m.Items.Add(Item("Queue", () => ToggleSide(QueuePane), "Ctrl+L", "Queue"));
         m.Items.Add(Item("Player Settings", () => ToggleSide(SettingsPane), "Ctrl+Shift+E", "Settings"));
@@ -1172,6 +1194,17 @@ public partial class MainWindow : Window
             try { if (reg) ShellIntegration.Unregister(); else ShellIntegration.Register(); ShowOsd(reg ? "Removed from Open with" : "Added to Open with"); }
             catch (Exception ex) { App.LogError(ex); ShowOsd("Couldn't update Open with"); }
         }, "", "Folder"));
+        bool inStart = ShellIntegration.HasStartMenuShortcut();
+        if (!ShellIntegration.IsPackaged) m.Items.Add(Item(inStart ? "Remove from Start Menu" : "Add to Start Menu", () =>
+        {
+            try
+            {
+                if (inStart) ShellIntegration.RemoveStartMenuShortcut(); else ShellIntegration.EnsureStartMenuShortcut();
+                _settings.StartMenu = !inStart;
+                ShowOsd(inStart ? "Removed from the Start menu" : "Added to the Start menu");
+            }
+            catch (Exception ex) { App.LogError(ex); ShowOsd("Couldn't update the Start menu"); }
+        }, "", "Pin"));
         m.Items.Add(Item("About", () => ShowOsd($"VLC Redesign · libVLC {_player.LibVlc.Version.Split(' ')[0]} · design by Juxtopposed"), "", "Info"));
         m.Items.Add(Item("Quit", Close, _keys.Label("quit"), "Quit"));
         return m;
@@ -1242,6 +1275,7 @@ public partial class MainWindow : Window
         if (mp.SpuDescription.Length == 0) items.Add(Item("No subtitles", () => { }, enabled: false));
         items.Add(new Separator());
         items.Add(Item("Add subtitle file…", AddSubtitleFile, "", "Add", enabled: _player.HasMedia));
+        items.Add(Item("Search online…", () => OpenSubSearch(), "", "Search", enabled: _player.HasMedia));
         items.Add(Item("Subtitle timing…", () => { TabSubs.IsChecked = true; OpenSide(SettingsPane); }, "", "Settings"));
     }
 
@@ -1271,9 +1305,9 @@ public partial class MainWindow : Window
 
     void OpenSide(FrameworkElement pane)
     {
-        foreach (var p in new FrameworkElement[] { SettingsPane, QueuePane, KeysPane, EffectsPane, InfoPane, LogPane }) p.Visibility = p == pane ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var p in new FrameworkElement[] { SettingsPane, QueuePane, KeysPane, EffectsPane, InfoPane, LogPane, SubSearchPane }) p.Visibility = p == pane ? Visibility.Visible : Visibility.Collapsed;
         // The Tools panels hold more (equalizer, stream details, log lines), so they're wider.
-        Side.Width = pane == EffectsPane || pane == InfoPane || pane == LogPane ? 400 : 330;
+        Side.Width = pane == EffectsPane || pane == InfoPane || pane == LogPane || pane == SubSearchPane ? 400 : 330;
         Side.Visibility = Visibility.Visible;
         if (pane != InfoPane) _infoTimer.Stop();
         if (pane == SettingsPane) RefreshSidebar();

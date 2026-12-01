@@ -91,4 +91,92 @@ public static class ShellIntegration
     static void Notify() => SHChangeNotify(0x08000000 /* SHCNE_ASSOCCHANGED */, 0, IntPtr.Zero, IntPtr.Zero);
 
     [DllImport("shell32.dll")] static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
+
+    // ------------------------------------------------------------------ Start menu
+    // The release is a single exe with no installer, so nothing would ever put it in the Start
+    // menu. Windows Search and the Start menu only list programs that have a shortcut in a
+    // Programs folder, so the app keeps a per-user one (no admin rights) pointing at itself.
+    // Store installs get their Start entry from the package instead.
+
+    // VLC_REDESIGN_START_MENU_DIR points test runs at a scratch folder instead of the real Start menu.
+    public static string StartMenuShortcut => Path.Combine(
+        Environment.GetEnvironmentVariable("VLC_REDESIGN_START_MENU_DIR") is { Length: > 0 } dir ? dir : Environment.GetFolderPath(Environment.SpecialFolder.Programs),
+        "VLC Redesign.lnk");
+
+    public static bool HasStartMenuShortcut() => File.Exists(StartMenuShortcut);
+
+    /// <summary>
+    /// Creates the Start menu shortcut, or repoints it when the exe it pointed at is gone (a copy
+    /// in Downloads that was moved somewhere permanent, say).
+    /// </summary>
+    public static void EnsureStartMenuShortcut()
+    {
+        if (IsPackaged) return;
+        string path = StartMenuShortcut;
+        // An existing shortcut to another copy that still exists wins, so running a second copy
+        // (a test build, a USB stick) doesn't steal the Start entry. A dead one is repointed.
+        if (File.Exists(path) && ShortcutTarget(path) is { Length: > 0 } target && File.Exists(target)) return;
+        var link = (IShellLinkW)new ShellLink();
+        link.SetPath(Exe);
+        link.SetWorkingDirectory(Path.GetDirectoryName(Exe)!);
+        link.SetDescription("Play videos and music with VLC's engine, in the VLC redesign");
+        link.SetIconLocation(Exe, 0);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        ((IPersistFile)link).Save(path, true);
+    }
+
+    public static void RemoveStartMenuShortcut()
+    {
+        if (File.Exists(StartMenuShortcut)) File.Delete(StartMenuShortcut);
+    }
+
+    static string? ShortcutTarget(string lnk)
+    {
+        try
+        {
+            var link = (IShellLinkW)new ShellLink();
+            ((IPersistFile)link).Load(lnk, 0);
+            var sb = new System.Text.StringBuilder(1024);
+            link.GetPath(sb, sb.Capacity, IntPtr.Zero, 0);
+            return sb.ToString();
+        }
+        catch { return null; }
+    }
+
+    [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
+    class ShellLink { }
+
+    [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("000214F9-0000-0000-C000-000000000046")]
+    interface IShellLinkW
+    {
+        void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder file, int cch, IntPtr findData, uint flags);
+        void GetIDList(out IntPtr pidl);
+        void SetIDList(IntPtr pidl);
+        void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder name, int cch);
+        void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string name);
+        void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder dir, int cch);
+        void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string dir);
+        void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder args, int cch);
+        void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string args);
+        void GetHotkey(out short hotkey);
+        void SetHotkey(short hotkey);
+        void GetShowCmd(out int showCmd);
+        void SetShowCmd(int showCmd);
+        void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder iconPath, int cch, out int icon);
+        void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string iconPath, int icon);
+        void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string path, uint reserved);
+        void Resolve(IntPtr hwnd, uint flags);
+        void SetPath([MarshalAs(UnmanagedType.LPWStr)] string file);
+    }
+
+    [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("0000010b-0000-0000-C000-000000000046")]
+    interface IPersistFile
+    {
+        void GetClassID(out Guid classId);
+        [PreserveSig] int IsDirty();
+        void Load([MarshalAs(UnmanagedType.LPWStr)] string file, uint mode);
+        void Save([MarshalAs(UnmanagedType.LPWStr)] string file, [MarshalAs(UnmanagedType.Bool)] bool remember);
+        void SaveCompleted([MarshalAs(UnmanagedType.LPWStr)] string file);
+        void GetCurFile([MarshalAs(UnmanagedType.LPWStr)] out string file);
+    }
 }

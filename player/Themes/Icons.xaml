@@ -41,6 +41,8 @@
   <Geometry x:Key="Icon.Zoom">M3 11A8 8 0 1 0 19 11A8 8 0 1 0 3 11Z M21 21L16.65 16.65 M11 8L11 14 M8 11L14 11</Geometry>
   <Geometry x:Key="Icon.Prefs">M20 7h-9 M14 17H5 M14 17A3 3 0 1 0 20 17A3 3 0 1 0 14 17Z M4 7A3 3 0 1 0 10 7A3 3 0 1 0 4 7Z</Geometry>
   <Geometry x:Key="Icon.Sync">M10 2L14 2 M12 14L15 11 M4 14A8 8 0 1 0 20 14A8 8 0 1 0 4 14Z</Geometry>
+  <Geometry x:Key="Icon.Search">M3 11A8 8 0 1 0 19 11A8 8 0 1 0 3 11Z M21 21 l-4.3-4.3</Geometry>
+  <Geometry x:Key="Icon.Globe">M2 12A10 10 0 1 0 22 12A10 10 0 1 0 2 12Z M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20 M2 12h20</Geometry>
   <Geometry x:Key="Icon.Prev">M6 5V19 M19 5.5V18.5L8.5 12Z</Geometry>
   <Geometry x:Key="Icon.Next">M18 5V19 M5 5.5V18.5L15.5 12Z</Geometry>
   <Geometry x:Key="Icon.Play">M7.5 5.2V18.8L19 12Z</Geometry>

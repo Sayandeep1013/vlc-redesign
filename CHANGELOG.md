@@ -2,10 +2,18 @@
 
 All notable changes to VLC Redesign. Downloads are on the [releases page](https://github.com/Sayandeep1013/vlc-redesign/releases).
 
-## [Unreleased]
+## [1.3.0] - 2026-12-02
+
+Subtitles from the internet, and a place in the Start menu.
+
+### Added
+- **Search subtitles online.** *Subtitles → Search online…* (also in the `⋯` menu and the Subtitles tab) finds subtitles for what's playing on OpenSubtitles.com. The search is filled in from the file name ("Show.S01E04.1080p.WEB.mkv" becomes "Show S01E04"), and subtitles made for your exact file are matched by its hash and listed first. Pick one and it loads straight away, saved next to the video so it loads by itself next time. Downloads have a daily limit, and the panel shows how many are left; a free OpenSubtitles account raises it.
+- **VLC Redesign is in the Start menu.** The first launch adds a per-user Start menu shortcut, so you can find it in Windows Search. If you move the exe, the shortcut follows the next time you open it. `⋯` → *Remove from Start Menu* takes it out for good.
 
 ### Changed
 - VLC Redesign has its own repository now: [Sayandeep1013/vlc-redesign](https://github.com/Sayandeep1013/vlc-redesign) (it used to live in `vlc-skins`, which redirects here). The VLC skins moved to [vlc-skin-collection](https://github.com/Sayandeep1013/vlc-skin-collection).
+
+[1.3.0]: https://github.com/Sayandeep1013/vlc-redesign/releases/tag/v1.3.0
 
 ## [1.2.0] - 2026-10-13
 
