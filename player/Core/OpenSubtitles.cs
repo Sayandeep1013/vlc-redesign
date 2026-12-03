@@ -248,9 +248,23 @@ public sealed class OpenSubtitles
         try
         {
             var bytes = await Http.GetByteArrayAsync(link, ct);
+            // Some networks answer blocked downloads with their own web page (an ISP's court-order
+            // notice, a captive portal). That used to be saved as the subtitle.
+            if (LooksLikeWebPage(bytes))
+                throw new SubtitleException("The download was blocked on your network: a web page came back instead of the subtitle. Try another network or a VPN. (OpenSubtitles may still count it as a download.)");
             return (bytes, Str(json, "file_name"));
         }
         catch (HttpRequestException) { throw new SubtitleException("The subtitle file couldn't be downloaded. Try again."); }
+    }
+
+    /// <summary>HTML rather than a subtitle (SAMI subtitles are HTML-like, so they're let through).</summary>
+    public static bool LooksLikeWebPage(byte[] data)
+    {
+        var head = Encoding.UTF8.GetString(data, 0, Math.Min(data.Length, 2048)).TrimStart('﻿', ' ', '\t', '\r', '\n');
+        if (!head.StartsWith('<')) return false;
+        if (head.Contains("<sami", StringComparison.OrdinalIgnoreCase)) return false;
+        return new[] { "<!doctype html", "<html", "<head", "<meta", "<iframe", "<script", "<body" }
+            .Any(t => head.Contains(t, StringComparison.OrdinalIgnoreCase));
     }
 
     public async Task SignInAsync(string user, string password, CancellationToken ct)

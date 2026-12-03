@@ -14,6 +14,7 @@ Smoother playback while you change things.
 - **The mouse wheel changed the volume over panels.** Scrolling over the side panel or a dialog no longer changes the volume.
 - **Mute didn't last.** The next file in the queue played unmuted. Mute now stays on (and is remembered), and changing the volume unmutes, like VLC.
 - The speed slider sends VLC fewer rate changes while you drag.
+- **Blocked subtitle downloads were saved as subtitles.** When a network answers a blocked download with its own web page (some ISPs show a court-order notice), that page was saved next to the video as an `.srt`. Now it's refused with a message instead.
 
 ### Added
 - **Subtitle results ranked by timing.** After subtitles made for your exact file come subtitles for the same release (group, source such as BluRay or WEB, and cut), marked *Same release*; ones for another cut (extended, director's) are marked *Different cut* and listed last.
