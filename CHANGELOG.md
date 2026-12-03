@@ -2,11 +2,15 @@
 
 All notable changes to VLC Redesign. Downloads are on the [releases page](https://github.com/Sayandeep1013/vlc-redesign/releases).
 
-## [Unreleased]
+## [1.3.2] - 2026-12-03
+
+Tells you when there's a new version.
 
 ### Added
 - **Update notices.** Once a day VLC Redesign asks GitHub whether a newer version is out. If so, a notice under the top bar says which, with *Download* (opens the release page), *Skip this version* and a close button. `⋯` → *Check for Updates…* checks right away; `⋯` → *Check for updates automatically* turns the daily check off. Only the version number is fetched; see [PRIVACY.md](PRIVACY.md). The Store version is updated by the Store and doesn't check.
 - *About* shows the app's version.
+
+[1.3.2]: https://github.com/Sayandeep1013/vlc-redesign/releases/tag/v1.3.2
 
 ## [1.3.1] - 2026-12-03
 
