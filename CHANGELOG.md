@@ -2,7 +2,7 @@
 
 All notable changes to VLC Redesign. Downloads are on the [releases page](https://github.com/Sayandeep1013/vlc-redesign/releases).
 
-## [Unreleased]
+## [1.3.1] - 2026-12-03
 
 Smoother playback while you change things.
 
@@ -19,6 +19,8 @@ Smoother playback while you change things.
 ### Added
 - **Subtitle results ranked by timing.** After subtitles made for your exact file come subtitles for the same release (group, source such as BluRay or WEB, and cut), marked *Same release*; ones for another cut (extended, director's) are marked *Different cut* and listed last.
 - **Fix subtitle timing by ear.** The Subtitles tab has *I heard a line* / *Its subtitle showed*: click each at the moment it happens and the delay is set for you. VLC's sync keys (`subsync-markaudio`, `subsync-marksub`, `subsync-apply`, `subsync-reset`) work too. There are also −1 s, −0.1 s, +0.1 s and +1 s buttons.
+
+[1.3.1]: https://github.com/Sayandeep1013/vlc-redesign/releases/tag/v1.3.1
 
 ## [1.3.0] - 2026-12-02
 
