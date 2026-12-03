@@ -472,7 +472,11 @@
         <ControlTemplate TargetType="ContextMenu">
           <Border Background="{StaticResource Menu}" CornerRadius="12" Padding="6" Margin="8,4,8,12"
                   BorderBrush="#2A2A2A" BorderThickness="1" Effect="{StaticResource Shadow}" MinWidth="230">
-            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+            <!-- Long menus (the subtitle language list) scroll instead of running off the
+                 bottom; a menu's MaxHeight caps it. -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False">
+              <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+            </ScrollViewer>
           </Border>
         </ControlTemplate>
       </Setter.Value>

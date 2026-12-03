@@ -43,12 +43,29 @@ public sealed class Player : IDisposable
     public bool Shuffle { get; set; }
     public event Action? MediaChanged;
     public event Action? StateChanged;
+    /// <summary>Raised when a seek is asked for (before libvlc has done it).</summary>
+    public event Action? Seeking;
     readonly Dispatcher _ui;
     readonly Random _rng = new();
+
+    // Seeks: every libvlc seek flushes the decoders and reads the file again at the new spot, and
+    // a queue of them (holding an arrow key, dragging the seek bar) froze the picture until the
+    // last one was done. So seeks go out at most every SeekGapMs, always with the latest target,
+    // and until libvlc gets there the target is what the UI shows and what the next jump adds to.
+    const int SeekGapMs = 150;
+    readonly DispatcherTimer _seekTimer;
+    long _seekTarget = -1, _seekSince;
+    bool _seekDirty;
 
     public Player(VlcConfig cfg, Dispatcher ui)
     {
         _ui = ui;
+        _seekTimer = new DispatcherTimer(DispatcherPriority.Normal, ui) { Interval = TimeSpan.FromMilliseconds(SeekGapMs) };
+        _seekTimer.Tick += (_, _) =>
+        {
+            if (_seekDirty && _seekTarget >= 0) { _seekDirty = false; _seekSince = Environment.TickCount64; Mp.Time = _seekTarget; }
+            else _seekTimer.Stop();
+        };
         LibVLCSharp.Shared.Core.Initialize(cfg.InstallDir);
         // --no-ignore-config: load the user's vlcrc so their VLC preferences apply
         // (hardware decoding, audio output, subtitle font/encoding, languages, ...).
@@ -60,7 +77,8 @@ public sealed class Player : IDisposable
         LibVlc = new LibVLC(args.ToArray());
         Mp = new MediaPlayer(LibVlc) { EnableKeyInput = false, EnableMouseInput = false };
         Mp.EndReached += (_, _) => _ui.BeginInvoke(OnEnded);
-        Mp.Playing += (_, _) => _ui.BeginInvoke(() => StateChanged?.Invoke());
+        // Tags (the title) are read once playback starts; pick them up then.
+        Mp.Playing += (_, _) => _ui.BeginInvoke(() => { _title = null; StateChanged?.Invoke(); });
         Mp.Paused += (_, _) => _ui.BeginInvoke(() => StateChanged?.Invoke());
         Mp.Stopped += (_, _) => _ui.BeginInvoke(() => StateChanged?.Invoke());
         Mp.EncounteredError += (_, _) => _ui.BeginInvoke(() => StateChanged?.Invoke());
@@ -114,6 +132,8 @@ public sealed class Player : IDisposable
     {
         if (i < 0 || i >= Queue.Count) return;
         if (CurrentItem is { } prev) prev.IsCurrent = false;
+        CancelSeek();
+        _title = null;
         Current = i;
         var item = Queue[i];
         item.IsCurrent = true;
@@ -130,7 +150,7 @@ public sealed class Player : IDisposable
         else Mp.SetPause(Mp.IsPlaying);
     }
 
-    public void Stop() { Mp.Stop(); StateChanged?.Invoke(); }
+    public void Stop() { CancelSeek(); Mp.Stop(); StateChanged?.Invoke(); }
 
     public void Next()
     {
@@ -143,7 +163,7 @@ public sealed class Player : IDisposable
     public void Prev()
     {
         // Like most players: restart the current item unless we're near its start.
-        if (Mp.Time > 3000 || Current <= 0) { Mp.Time = 0; return; }
+        if (Time > 3000 || Current <= 0) { SeekTo(0, immediate: true); return; }
         PlayAt(Current - 1);
     }
 
@@ -158,7 +178,7 @@ public sealed class Player : IDisposable
         if (i < 0 || i >= Queue.Count) return;
         Queue.RemoveAt(i);
         if (i < Current) Current--;
-        else if (i == Current) { Mp.Stop(); Current = Math.Min(Current, Queue.Count - 1); if (Queue.Count == 0) Current = -1; MediaChanged?.Invoke(); }
+        else if (i == Current) { CancelSeek(); _title = null; Mp.Stop(); Current = Math.Min(Current, Queue.Count - 1); if (Queue.Count == 0) Current = -1; MediaChanged?.Invoke(); }
     }
 
     public void SortQueue()
@@ -170,29 +190,68 @@ public sealed class Player : IDisposable
         Current = cur == null ? -1 : Queue.IndexOf(cur);
     }
 
-    public void SeekBy(long ms)
+    public void SeekBy(long ms) => SeekTo(Time + ms);
+
+    /// <summary>
+    /// Seeks to <paramref name="ms"/>. Rapid calls are coalesced (see SeekGapMs); pass
+    /// <paramref name="immediate"/> for a final position, such as releasing the seek bar.
+    /// </summary>
+    public void SeekTo(long ms, bool immediate = false)
     {
         if (!Mp.IsSeekable) return;
-        long t = Math.Clamp(Mp.Time + ms, 0, Math.Max(0, Mp.Length - 500));
-        Mp.Time = t;
+        long len = Mp.Length;
+        ms = Math.Clamp(ms, 0, Math.Max(0, len - 500));
+        _seekTarget = ms;
+        _seekSince = Environment.TickCount64;
+        Seeking?.Invoke();
+        if (_seekTimer.IsEnabled && !immediate) { _seekDirty = true; return; }
+        _seekDirty = false;
+        Mp.Time = ms;
+        _seekTimer.Stop(); _seekTimer.Start();
     }
 
-    public string Title
+    void CancelSeek() { _seekTimer.Stop(); _seekDirty = false; _seekTarget = -1; }
+
+    /// <summary>
+    /// Playback time for the UI: the pending seek target until libvlc has caught up with it
+    /// (libvlc keeps reporting the old time while it seeks, which made the bar jump back).
+    /// </summary>
+    public long Time
     {
         get
         {
-            var m = Mp.Media;
-            var t = m?.Meta(MetadataType.Title);
-            var item = CurrentItem;
-            // libvlc reports the file name as the title when there's no tag; prefer our cleaner name.
-            if (string.IsNullOrWhiteSpace(t) || item == null || t.Contains(Path.GetExtension(item.Mrl), StringComparison.OrdinalIgnoreCase))
-                return item?.Name ?? "";
+            long t = Mp.Time;
+            if (_seekTarget < 0) return t;
+            bool arrived = !_seekDirty && Math.Abs(t - _seekTarget) < 1500;
+            if (!arrived && Environment.TickCount64 - _seekSince < 2500) return _seekTarget;
+            _seekTarget = -1;
             return t;
         }
     }
 
+    string? _title;
+
+    /// <summary>The title shown in the bars. Cached: reading it from libvlc on every UI tick
+    /// created a new Media wrapper each time.</summary>
+    public string Title => _title ??= ReadTitle();
+
+    /// <summary>Forget the cached title (call when the media's tags may have changed).</summary>
+    public void RefreshTitle() => _title = null;
+
+    string ReadTitle()
+    {
+        using var m = Mp.Media; // disposing releases the reference libvlc handed out
+        var t = m?.Meta(MetadataType.Title);
+        var item = CurrentItem;
+        // libvlc reports the file name as the title when there's no tag; prefer our cleaner name.
+        if (string.IsNullOrWhiteSpace(t) || item == null || t.Contains(Path.GetExtension(item.Mrl), StringComparison.OrdinalIgnoreCase))
+            return item?.Name ?? "";
+        return t;
+    }
+
     public void Dispose()
     {
+        CancelSeek();
         Mp.Stop();
         Mp.Dispose();
         LibVlc.Dispose();

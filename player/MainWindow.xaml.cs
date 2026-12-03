@@ -71,6 +71,9 @@ public partial class MainWindow : Window
         };
         _player.MediaChanged += OnMediaChanged;
         _player.StateChanged += UpdateUi;
+        // A seek reads the file at the new spot; keep the preview grabber off the disk meanwhile.
+        _player.Seeking += () => _thumbs?.Hold(2500);
+        _delayTimer.Tick += (_, _) => FlushDelays();
         _player.Mp.Playing += (_, _) => Dispatcher.BeginInvoke(() => { ApplyVolume(); LiftCurtainSoon(); });
         // A new video output window appears per video; darken it as soon as it exists.
         _player.Mp.Vout += (_, _) => Dispatcher.BeginInvoke(DarkenVideoWindows);
@@ -222,7 +225,7 @@ public partial class MainWindow : Window
             case "closeurl": UrlBox.Visibility = Visibility.Collapsed; break;
             case "fs": ToggleFullscreen(); break;
             case "max": ToggleMaximize(); break;
-            case "seek": _player.Mp.Position = float.Parse(arg, System.Globalization.CultureInfo.InvariantCulture); break;
+            case "seek": _player.SeekTo((long)(double.Parse(arg, System.Globalization.CultureInfo.InvariantCulture) * _player.Mp.Length), immediate: true); break;
             case "pause": _player.Mp.SetPause(true); break;
             case "stop": _player.Stop(); break;
             case "enqueue": _player.Enqueue(arg.Split('|'), playFirst: false); break;
@@ -262,7 +265,7 @@ public partial class MainWindow : Window
             case "ontop": ToggleOnTop(); break;
             case "fxexpand": _fxExpanded[arg] = true; BuildEffects(); break;
             case "fxscroll": FxScroll.ScrollToVerticalOffset(double.Parse(arg, System.Globalization.CultureInfo.InvariantCulture)); break;
-            case "title": _player.Mp.Media?.SetMeta(MetadataType.Title, arg); UpdateUi(); break; // in memory only (not saved)
+            case "title": { using var tm = _player.Mp.Media; tm?.SetMeta(MetadataType.Title, arg); _player.RefreshTitle(); UpdateUi(); break; } // in memory only (not saved)
             case "metasave": { var m = _player.Mp.Media!; m.SetMeta(MetadataType.Artist, arg); File.WriteAllText(Environment.GetEnvironmentVariable("VLC_REDESIGN_DEBUG") + ".meta", m.SaveMeta().ToString()); break; }
             case "measure":
             {
@@ -714,6 +717,8 @@ public partial class MainWindow : Window
     void Overlay_MouseWheel(object sender, MouseWheelEventArgs e)
     {
         if ((BottomBar.IsMouseOver || Dock.IsMouseOver) && !Volume.IsMouseOver) return;
+        // Panels and boxes scroll (or ignore the wheel); it used to change the volume there.
+        if (Side.IsMouseOver || UrlBox.IsMouseOver || JumpBox.IsMouseOver || AnyMenuOpen) return;
         SetVolume(_volume + (e.Delta > 0 ? 1 : -1) * (int)VolumeStep, osd: true);
     }
 
@@ -726,7 +731,7 @@ public partial class MainWindow : Window
         Idle.Visibility = has ? Visibility.Collapsed : Visibility.Visible;
         if (!has && Curtain.Visibility != Visibility.Visible) DropCurtain();
         IdleHint.Text = $"or press {(KeyLabelOr("", "Ctrl+O"))} to open a file";
-        long len = mp.Length, t = mp.Time;
+        long len = mp.Length, t = _player.Time;
         TimeText.Text = Fmt.Time(has ? t : 0);
         DurationText.Text = Fmt.Time(has ? len : 0);
         Seek.Enabled = has && mp.IsSeekable && len > 0;
@@ -738,8 +743,8 @@ public partial class MainWindow : Window
         EnsureThumbnails(has);
         DockTitle.Text = TitleText.Text;
         Title = _player.HasMedia ? _player.Title + " — VLC Redesign" : "VLC Redesign";
-        MuteIcon.Data = (Geometry)FindResource(mp.Mute ? "Icon.Muted" : "Icon.Volume");
-        Volume.Muted = mp.Mute;
+        MuteIcon.Data = (Geometry)FindResource(_settings.Muted ? "Icon.Muted" : "Icon.Volume");
+        Volume.Muted = _settings.Muted;
         Volume.InvalidateVisual();
         if (_player.CurrentItem is { DurationMs: 0 } cur && len > 0) cur.SetDuration(len);
         if (!mp.IsPlaying) ShowChromeQuietly();
@@ -893,6 +898,9 @@ public partial class MainWindow : Window
 
     void OnMediaChanged()
     {
+        DropPendingDelays();
+        _heardAt = _seenAt = 0;
+        UpdateSubSyncHint();
         DropThumbnails();
         _musicMode = false;
         MusicView.Visibility = Visibility.Collapsed;
@@ -908,9 +916,11 @@ public partial class MainWindow : Window
     void OnSeek(double pos, bool final)
     {
         if (!_player.Mp.IsSeekable) return;
-        // Live-scrub while dragging; libvlc handles rapid position updates fine.
-        _player.Mp.Position = (float)pos;
-        TimeText.Text = Fmt.Time((long)(pos * _player.Mp.Length));
+        // Live-scrub while dragging. The player sends libvlc at most a few seeks a second
+        // (each one re-reads the file); the release always goes out right away.
+        long ms = (long)(pos * _player.Mp.Length);
+        _player.SeekTo(ms, immediate: final);
+        TimeText.Text = Fmt.Time(ms);
     }
 
     // ------------------------------------------------------------------ volume
@@ -919,23 +929,27 @@ public partial class MainWindow : Window
 
     void SetVolume(int v, bool osd, string key = "")
     {
+        // Changing the volume unmutes, like VLC.
+        if (_settings.Muted) { _settings.Muted = false; _player.Mp.Mute = false; }
         _volume = (int)Math.Clamp(v, 0, Volume.Max);
         Volume.Value = _volume;
         ApplyVolume();
         if (osd) ShowOsd($"Volume {_volume}%", key);
     }
 
+    // Volume and mute live on libvlc's audio output, which is new for every file: put ours back.
     void ApplyVolume()
     {
         _player.Mp.Volume = _volume;
-        if (_settings.Muted != _player.Mp.Mute && _player.Mp.IsPlaying) { }
+        if (_player.Mp.Mute != _settings.Muted) _player.Mp.Mute = _settings.Muted;
     }
 
     void ToggleMute(string key = "")
     {
-        _player.Mp.Mute = !_player.Mp.Mute;
+        _settings.Muted = !_player.Mp.Mute;
+        _player.Mp.Mute = _settings.Muted;
         UpdateUi();
-        ShowOsd(_player.Mp.Mute ? "Muted" : $"Volume {_volume}%", key);
+        ShowOsd(_settings.Muted ? "Muted" : $"Volume {_volume}%", key);
     }
 
     // ------------------------------------------------------------------ OSD
@@ -1049,17 +1063,22 @@ public partial class MainWindow : Window
             case "subtitle-track": CycleSubs(+1, key); break;
             case "subtitle-revtrack": CycleSubs(-1, key); break;
             case "subtitle-toggle": ToggleSubs(key); break;
-            case "audiodelay-up": SetAudioDelay(mp.AudioDelay / 1000 + 50, key); break;
-            case "audiodelay-down": SetAudioDelay(mp.AudioDelay / 1000 - 50, key); break;
-            case "subdelay-up": SetSubDelay(mp.SpuDelay / 1000 + 50, key); break;
-            case "subdelay-down": SetSubDelay(mp.SpuDelay / 1000 - 50, key); break;
+            case "audiodelay-up": SetAudioDelay(AudioDelayMs + 50, key); break;
+            case "audiodelay-down": SetAudioDelay(AudioDelayMs - 50, key); break;
+            case "subdelay-up": SetSubDelay(SubDelayMs + 50, key); break;
+            case "subdelay-down": SetSubDelay(SubDelayMs - 50, key); break;
+            // VLC's subtitle sync by bookmarks: mark when a line is heard, mark when its subtitle shows.
+            case "subsync-markaudio": MarkSubSync(audio: true, key); break;
+            case "subsync-marksub": MarkSubSync(audio: false, key); break;
+            case "subsync-apply": ApplySubSync(key); break;
+            case "subsync-reset": ResetSubSync(key); break;
             case "aspect-ratio": CycleAspect(key); break;
             case "snapshot": TakeSnapshot(key); break;
             case "quit": Close(); break;
             case "loop": _player.Repeat = !_player.Repeat; SyncToggles(); ShowOsd(_player.Repeat ? "Repeat queue: on" : "Repeat queue: off", key); break;
             case "random": _player.Shuffle = !_player.Shuffle; SyncToggles(); ShowOsd(_player.Shuffle ? "Shuffle: on" : "Shuffle: off", key); break;
             case "intf-show": if (_chromeShown) HideChrome(); else ShowChrome(); break;
-            case "position": ShowOsd($"{Fmt.Time(mp.Time)} / {Fmt.Time(mp.Length)}", key); break;
+            case "position": ShowOsd($"{Fmt.Time(_player.Time)} / {Fmt.Time(mp.Length)}", key); break;
             case "chapter-next": mp.NextChapter(); ShowOsd("Next chapter", key); break;
             case "chapter-prev": mp.PreviousChapter(); ShowOsd("Previous chapter", key); break;
             case "title-next": mp.Title = mp.Title + 1; break;
@@ -1074,7 +1093,7 @@ public partial class MainWindow : Window
     void Jump(long ms, string key)
     {
         _player.SeekBy(ms);
-        ShowOsd($"{(ms > 0 ? "+" : "−")}{Math.Abs(ms) / 1000}s   {Fmt.Time(_player.Mp.Time)}", key);
+        ShowOsd($"{(ms > 0 ? "+" : "−")}{Math.Abs(ms) / 1000}s   {Fmt.Time(_player.Time)}", key);
     }
 
     void SetRate(float r, string key = "")
@@ -1085,18 +1104,96 @@ public partial class MainWindow : Window
         _updatingUi = true; SpeedSlider.Value = Math.Min(2, r); SpeedValue.Text = $"{r:0.##}×"; _updatingUi = false;
     }
 
+    // ------------------------------------------------------------------ delays
+    // VLC 3 re-times the stream when a delay changes (a negative delay raises its buffering by
+    // that much) and playback stalls while it catches up. Every slider step and key press used
+    // to do that again, which froze the movie. Now the value shows at once and goes to libvlc
+    // only when it stops changing.
+    readonly DispatcherTimer _delayTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
+    long? _pendingSubDelay, _pendingAudioDelay;
+    const long MaxDelayMs = 60_000;
+
+    long SubDelayMs => _pendingSubDelay ?? _player.Mp.SpuDelay / 1000;
+    long AudioDelayMs => _pendingAudioDelay ?? _player.Mp.AudioDelay / 1000;
+
+    void QueueSubDelay(long ms) { _pendingSubDelay = Math.Clamp(ms, -MaxDelayMs, MaxDelayMs); _delayTimer.Stop(); _delayTimer.Start(); }
+    void QueueAudioDelay(long ms) { _pendingAudioDelay = Math.Clamp(ms, -MaxDelayMs, MaxDelayMs); _delayTimer.Stop(); _delayTimer.Start(); }
+
+    void FlushDelays()
+    {
+        _delayTimer.Stop();
+        var mp = _player.Mp;
+        if (_pendingSubDelay is long s) { _pendingSubDelay = null; if (s * 1000 != mp.SpuDelay) mp.SetSpuDelay(s * 1000); }
+        if (_pendingAudioDelay is long a) { _pendingAudioDelay = null; if (a * 1000 != mp.AudioDelay) mp.SetAudioDelay(a * 1000); }
+    }
+
+    // A new file starts with no delays; one still waiting must not land on it.
+    void DropPendingDelays() { _delayTimer.Stop(); _pendingSubDelay = _pendingAudioDelay = null; }
+
+    static string DelayText(long ms) => ms == 0 ? "0 ms" : Math.Abs(ms) < 1000 ? $"{ms:+0;−0} ms" : $"{ms / 1000.0:+0.00;−0.00} s";
+
     void SetAudioDelay(long ms, string key = "")
     {
-        _player.Mp.SetAudioDelay(ms * 1000);
-        ShowOsd($"Audio delay {ms:+0;−0;0} ms", key);
+        QueueAudioDelay(ms);
+        ShowOsd($"Audio delay {DelayText(AudioDelayMs)}", key);
         SyncDelays();
     }
 
     void SetSubDelay(long ms, string key = "")
     {
-        _player.Mp.SetSpuDelay(ms * 1000);
-        ShowOsd($"Subtitle delay {ms:+0;−0;0} ms", key);
+        QueueSubDelay(ms);
+        ShowOsd($"Subtitle delay {DelayText(SubDelayMs)}", key);
         SyncDelays();
+    }
+
+    // Sync by marks (VLC's "subsync" hotkeys, and the buttons on the Subtitles tab): the time
+    // between hearing a line and seeing its subtitle is the correction. Wall-clock, like VLC,
+    // so it works while the film plays.
+    long _heardAt, _seenAt;
+
+    void MarkSubSync(bool audio, string key = "")
+    {
+        if (!_player.HasMedia) return;
+        long now = Environment.TickCount64;
+        if (audio) _heardAt = now; else _seenAt = now;
+        if (_heardAt != 0 && _seenAt != 0)
+        {
+            if (Math.Abs(_heardAt - _seenAt) < 30_000) { ApplySubSync(key); return; }
+            if (audio) _seenAt = 0; else _heardAt = 0; // the other mark is stale: start over from this one
+        }
+        ShowOsd(audio ? "Line heard: now mark when its subtitle shows" : "Subtitle shown: now mark when its line is heard", key);
+        UpdateSubSyncHint();
+    }
+
+    void ApplySubSync(string key = "")
+    {
+        if (_heardAt == 0 || _seenAt == 0) { ShowOsd("Subtitle sync: mark the line and the subtitle first", key); return; }
+        long total = SubDelayMs + (_heardAt - _seenAt);
+        _heardAt = _seenAt = 0;
+        SetSubDelay(total, key);
+        UpdateSubSyncHint();
+    }
+
+    void ResetSubSync(string key = "")
+    {
+        _heardAt = _seenAt = 0;
+        SetSubDelay(0, key);
+        UpdateSubSyncHint();
+    }
+
+    void UpdateSubSyncHint()
+    {
+        if (SubSyncHint == null) return;
+        SubSyncHint.Text = _heardAt != 0 ? "Line marked. Now click when its subtitle appears."
+            : _seenAt != 0 ? "Subtitle marked. Now click when you hear its line."
+            : "Click one when you hear a line, the other when its subtitle shows. Either order.";
+    }
+
+    void SubHeard_Click(object sender, RoutedEventArgs e) => MarkSubSync(audio: true);
+    void SubSeen_Click(object sender, RoutedEventArgs e) => MarkSubSync(audio: false);
+    void SubNudge_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string t } && long.TryParse(t, out var step)) SetSubDelay(SubDelayMs + step);
     }
 
     void CycleAudio(string key)
@@ -1371,7 +1468,7 @@ public partial class MainWindow : Window
     void SyncDelays()
     {
         bool was = _updatingUi; _updatingUi = true;
-        double sd = _player.Mp.SpuDelay / 1_000_000.0, ad = _player.Mp.AudioDelay / 1_000_000.0;
+        double sd = SubDelayMs / 1000.0, ad = AudioDelayMs / 1000.0;
         SubDelaySlider.Value = sd; SubDelayValue.Text = $"{sd:+0.00;−0.00;0.00} s";
         AudioDelaySlider.Value = ad; AudioDelayValue.Text = $"{ad:+0.00;−0.00;0.00} s";
         _updatingUi = was;
@@ -1387,7 +1484,8 @@ public partial class MainWindow : Window
     {
         if (_updatingUi || SpeedValue == null || _player == null) return; // fires during InitializeComponent
         var r = (float)(Math.Round(e.NewValue / 0.05) * 0.05);
-        _player.Mp.SetRate(r);
+        // A drag fires this for every pixel; libvlc re-times audio and video on each rate change.
+        Throttled("rate", 120, () => _player.Mp.SetRate(r));
         SpeedValue.Text = $"{r:0.##}×";
     }
     void SpeedReset_Click(object sender, RoutedEventArgs e) => SetRate(1);
@@ -1396,7 +1494,7 @@ public partial class MainWindow : Window
     {
         if (_updatingUi || SubDelayValue == null || _player == null) return; // fires during InitializeComponent
         long ms = (long)Math.Round(e.NewValue * 20) * 50;
-        _player.Mp.SetSpuDelay(ms * 1000);
+        QueueSubDelay(ms);
         SubDelayValue.Text = $"{ms / 1000.0:+0.00;−0.00;0.00} s";
     }
     void SubDelayReset_Click(object sender, RoutedEventArgs e) => SetSubDelay(0);
@@ -1405,7 +1503,7 @@ public partial class MainWindow : Window
     {
         if (_updatingUi || AudioDelayValue == null || _player == null) return; // fires during InitializeComponent
         long ms = (long)Math.Round(e.NewValue * 20) * 50;
-        _player.Mp.SetAudioDelay(ms * 1000);
+        QueueAudioDelay(ms);
         AudioDelayValue.Text = $"{ms / 1000.0:+0.00;−0.00;0.00} s";
     }
     void AudioDelayReset_Click(object sender, RoutedEventArgs e) => SetAudioDelay(0);
@@ -1431,6 +1529,8 @@ public partial class MainWindow : Window
         ["subtitle-track"] = "Cycle subtitle track", ["subtitle-revtrack"] = "Cycle subtitles backwards",
         ["subtitle-toggle"] = "Subtitles on / off", ["audiodelay-up"] = "Audio delay +", ["audiodelay-down"] = "Audio delay −",
         ["subdelay-up"] = "Subtitle delay +", ["subdelay-down"] = "Subtitle delay −", ["aspect-ratio"] = "Cycle aspect ratio",
+        ["subsync-markaudio"] = "Subtitle sync: mark line heard", ["subsync-marksub"] = "Subtitle sync: mark subtitle shown",
+        ["subsync-apply"] = "Subtitle sync: apply", ["subsync-reset"] = "Subtitle sync: reset",
         ["snapshot"] = "Snapshot", ["quit"] = "Quit", ["loop"] = "Repeat", ["random"] = "Shuffle",
         ["intf-show"] = "Show / hide controls", ["position"] = "Show position",
         ["chapter-next"] = "Next chapter", ["chapter-prev"] = "Previous chapter",
@@ -1554,7 +1654,7 @@ public partial class MainWindow : Window
     {
         var item = _player.CurrentItem;
         if (item == null) return;
-        var t = Math.Max(0, _player.Mp.Time / 1000);
+        var t = Math.Max(0, _player.Time / 1000);
         _player.Mp.SetPause(true);
         Process.Start(new ProcessStartInfo(Path.Combine(_cfg.InstallDir, "vlc.exe"))
         {

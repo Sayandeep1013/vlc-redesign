@@ -2,6 +2,23 @@
 
 All notable changes to VLC Redesign. Downloads are on the [releases page](https://github.com/Sayandeep1013/vlc-redesign/releases).
 
+## [Unreleased]
+
+Smoother playback while you change things.
+
+### Fixed
+- **Changing the subtitle or audio delay froze the film.** VLC re-times the stream whenever a delay changes, and the slider, the sync panel and the delay keys sent it a change for every step. The new value now shows at once and goes to VLC once you stop changing it.
+- **Seeking queued up.** Holding an arrow key or dragging the seek bar sent VLC a seek for every key repeat or mouse move, and each one made it read the file again, so the picture froze until the last one was done. Seeks are now combined (a few a second, always to the latest spot). Holding ← now keeps going back instead of restarting from the same place, and the seek bar no longer jumps back for a moment after a seek.
+- **Seek previews were heavy.** The hidden frame grabber decoded exact frames on every core and stayed loaded for the whole film. It now uses keyframes and two threads, waits while the film starts or seeks, and unloads when idle.
+- **Long menus couldn't scroll.** The subtitle language list (and any long menu) ran off the bottom; menus scroll now, and the language list opens at the current language.
+- **The mouse wheel changed the volume over panels.** Scrolling over the side panel or a dialog no longer changes the volume.
+- **Mute didn't last.** The next file in the queue played unmuted. Mute now stays on (and is remembered), and changing the volume unmutes, like VLC.
+- The speed slider sends VLC fewer rate changes while you drag.
+
+### Added
+- **Subtitle results ranked by timing.** After subtitles made for your exact file come subtitles for the same release (group, source such as BluRay or WEB, and cut), marked *Same release*; ones for another cut (extended, director's) are marked *Different cut* and listed last.
+- **Fix subtitle timing by ear.** The Subtitles tab has *I heard a line* / *Its subtitle showed*: click each at the moment it happens and the delay is set for you. VLC's sync keys (`subsync-markaudio`, `subsync-marksub`, `subsync-apply`, `subsync-reset`) work too. There are also −1 s, −0.1 s, +0.1 s and +1 s buttons.
+
 ## [1.3.0] - 2026-12-02
 
 Subtitles from the internet, and a place in the Start menu.

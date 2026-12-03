@@ -19,6 +19,7 @@ public partial class MainWindow
     string _subAutoQuery = "";      // the query filled in from the file name
     string? _subHashFor, _subHash;  // file hash, computed once per file
     bool _subSignInOpen;
+    string? _subMatchName;          // the playing file's name, while the search is about it
     bool _subTriedAutoSignIn;
 
     string SubLanguage => _settings.SubLanguage is { Length: > 0 } l ? l : OpenSubtitles.DefaultLanguage(_cfg.Get("sub-language"));
@@ -78,8 +79,10 @@ public partial class MainWindow
         // The file hash finds subtitles timed for this exact release. Only sent while the search
         // is still about the playing file, not when the user is searching for something else.
         string? hash = null;
+        _subMatchName = null;
         if (text == _subAutoQuery && _player.CurrentItem is { } item && File.Exists(item.Mrl))
         {
+            _subMatchName = Path.GetFileNameWithoutExtension(item.Mrl);
             if (_subHashFor != item.Mrl) { _subHash = await Task.Run(() => OpenSubtitles.MovieHash(item.Mrl)); _subHashFor = item.Mrl; }
             hash = _subHash;
         }
@@ -97,18 +100,31 @@ public partial class MainWindow
     void ShowSubResults(List<SubtitleResult> results)
     {
         SubResults.Children.Clear();
-        int exact = results.Count(r => r.HashMatch);
-        SubStatus.Text = results.Count == 0
+        // Timing follows the release: exact file matches first, then the same release (group,
+        // source, cut) as the playing file, and only then popularity.
+        var rows = results
+            .Select(r => (R: r, M: _subMatchName is { } name ? ReleaseMatch.Compare(name, r.Release) : ReleaseMatch.None))
+            .OrderByDescending(x => x.R.HashMatch)
+            .ThenBy(x => x.M.DifferentCut)
+            .ThenByDescending(x => x.M.Score)
+            .ThenBy(x => x.R.MachineTranslated)
+            .ThenByDescending(x => x.R.Downloads)
+            .ToList();
+        int exact = rows.Count(x => x.R.HashMatch), same = rows.Count(x => !x.R.HashMatch && x.M.SameRelease);
+        string good = string.Join(", ", new[] { exact > 0 ? $"{exact} made for this exact file" : null, same > 0 ? $"{same} for the same release" : null }.Where(x => x != null));
+        SubStatus.Text = rows.Count == 0
             ? $"Nothing found in {LanguageLabel()}. Try a shorter title" + (SubLanguage == "all" ? "." : ", or all languages.")
-            : $"{results.Count} subtitle{(results.Count == 1 ? "" : "s")}" + (exact > 0 ? $" · {exact} made for this exact file" : "") + ". Pick one to load it.";
-        foreach (var r in results.Take(60)) SubResults.Children.Add(SubRow(r));
+            : $"{rows.Count} subtitle{(rows.Count == 1 ? "" : "s")}" + (good.Length > 0 ? $" · {good}" : "") + ". Best timed first; pick one to load it.";
+        foreach (var (r, m) in rows.Take(60)) SubResults.Children.Add(SubRow(r, m));
         SubScroll.ScrollToTop();
     }
 
-    Button SubRow(SubtitleResult r)
+    Button SubRow(SubtitleResult r, ReleaseMatch match = default)
     {
         var meta = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
         if (r.HashMatch) meta.Children.Add(Pill("Matches your file", accent: true));
+        else if (match.SameRelease) meta.Children.Add(Pill("Same release", accent: true));
+        if (match.DifferentCut) meta.Children.Add(Pill("Different cut"));
         if (r.HearingImpaired) meta.Children.Add(Pill("SDH"));
         if (r.MachineTranslated) meta.Children.Add(Pill("Machine-translated"));
         var parts = new List<string>();
@@ -144,7 +160,7 @@ public partial class MainWindow
             string path = SaveSubtitle(data, apiName.Length > 0 ? apiName : r.FileName, r.Language);
             AddSubtitle(path);
             string left = _subs.Remaining is { } n ? $" {n} download{(n == 1 ? "" : "s")} left today." : "";
-            SubStatus.Text = $"Loaded. Saved as {Path.GetFileName(path)}, so it loads by itself next time.{left}";
+            SubStatus.Text = $"Loaded. Saved as {Path.GetFileName(path)}, so it loads by itself next time.{left} Out of sync? Player settings → Subtitles can fix the timing.";
             BuildSubAccount();
         }
         catch (SubtitleException ex) { SubStatus.Text = ex.Message; }
@@ -212,6 +228,9 @@ public partial class MainWindow
         foreach (var (code, name) in OpenSubtitles.Languages.OrderBy(l => l.Name))
             m.Items.Add(Item(name, () => Pick(code), isChecked: SubLanguage == code));
         m.MaxHeight = 420;
+        // Start the long list at the current language.
+        m.Opened += (_, _) => m.Dispatcher.BeginInvoke(() => m.Items.OfType<MenuItem>().FirstOrDefault(i => i.IsChecked)?.BringIntoView(),
+            System.Windows.Threading.DispatcherPriority.Loaded);
         ShowMenu(m, SubLangButton);
     }
 

@@ -76,7 +76,7 @@ public partial class MainWindow
         int audio = (Fx.EqOn ? 1 : 0) + Fx.AudioOn.Count + (Fx.StereoMode != 1 ? 1 : 0);
         int video = Fx.VideoOn.Count + (_zoom != 0 ? 1 : 0) + (_crop != null || _cropPx.Any(p => p > 0) ? 1 : 0) + (_marqOn ? 1 : 0) + (_logoOn ? 1 : 0)
                     + (_player.Mp.AspectRatio != null ? 1 : 0);
-        long ad = _player.Mp.AudioDelay, sd = _player.Mp.SpuDelay;
+        long ad = AudioDelayMs, sd = SubDelayMs;
         int sync = (ad != 0 ? 1 : 0) + (sd != 0 ? 1 : 0);
         FxTabAudio.Content = TabLabel("Audio", audio);
         FxTabVideo.Content = TabLabel("Video", video);
@@ -691,9 +691,9 @@ public partial class MainWindow
     void BuildSync()
     {
         FxHost.Children.Add(DelayCard("Audio", "Positive values play the audio later, for when sound comes before the picture.",
-            () => _player.Mp.AudioDelay / 1000, ms => SetAudioDelay(ms), 10));
+            () => AudioDelayMs, ms => SetAudioDelay(ms), 10));
         FxHost.Children.Add(DelayCard("Subtitles", "Positive values show subtitles later, for when they appear too early.",
-            () => _player.Mp.SpuDelay / 1000, ms => SetSubDelay(ms), 30));
+            () => SubDelayMs, ms => SetSubDelay(ms), 30));
         FxHost.Children.Add(Note($"Shortcuts from your VLC settings: audio {_keys.Label("audiodelay-down")} / {_keys.Label("audiodelay-up")}, subtitles {_keys.Label("subdelay-down")} / {_keys.Label("subdelay-up")} (50 ms steps)."));
     }
 

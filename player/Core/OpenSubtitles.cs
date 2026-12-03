@@ -50,6 +50,71 @@ public sealed record SubtitleQuery(string Text, int? Season, int? Episode, int? 
         Text + (Season is { } se && Episode is { } ep ? $" S{se:00}E{ep:00}" : "") + (Year is { } y ? $" {y}" : "");
 }
 
+/// <summary>
+/// How likely a subtitle is timed for this video, judged from release names. Subtitles are
+/// timed to one release: the same group and source (BluRay, WEB, HDTV) almost always line up,
+/// while another cut (extended, director's) or source can be seconds off or drift.
+/// </summary>
+public readonly record struct ReleaseMatch(int Score, bool SameRelease, bool DifferentCut)
+{
+    public static readonly ReleaseMatch None = new(0, false, false);
+
+    static readonly string[][] Sources =
+    {
+        new[] { "bluray", "bdrip", "brrip", "bdremux", "bd25", "bd50" },
+        new[] { "webdl", "webrip", "web", "amzn", "nf", "dsnp", "hmax", "atvp", "itunes" },
+        new[] { "hdtv", "pdtv", "dsr" },
+        new[] { "dvdrip", "dvd", "dvd5", "dvd9" },
+    };
+    static readonly string[] Cuts = { "extended", "unrated", "directors", "dc", "theatrical", "uncut", "remastered" };
+    static readonly string[] Resolutions = { "2160p", "1080p", "720p", "576p", "480p" };
+    // The group ends the name: "-SPARKS", "-[YTS.AM]", "-YTS.MX", "-NTb[rarbg]".
+    static readonly Regex Group = new(@"-\s*\[?([A-Za-z0-9]+)(?:[.\[\]][^-]*)?$", RegexOptions.Compiled);
+    static readonly Regex FileExt = new(@"\.(mkv|mp4|m4v|avi|webm|ts|srt|ass|ssa|sub|vtt|smi)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    public static ReleaseMatch Compare(string videoName, string subtitleRelease)
+    {
+        var a = Tokens(videoName);
+        var b = Tokens(subtitleRelease);
+        int score = 0;
+        bool sameGroup = GroupOf(videoName) is { } ga && GroupOf(subtitleRelease) is { } gb && ga == gb;
+        if (sameGroup) score += 4;
+        int sa = SourceOf(a), sb = SourceOf(b);
+        if (sa >= 0 && sa == sb) score += 2;
+        else if (sa >= 0 && sb >= 0) score -= 1;
+        if (Resolutions.FirstOrDefault(a.Contains) is { } ra && b.Contains(ra)) score += 1;
+        // A cut named on one side only (or different cuts) means different running times.
+        var ca = Cuts.Where(a.Contains).ToHashSet();
+        var cb = Cuts.Where(b.Contains).ToHashSet();
+        bool differentCut = !ca.SetEquals(cb);
+        if (differentCut) score -= 3;
+        return new ReleaseMatch(score, sameGroup && !differentCut && (sa < 0 || sb < 0 || sa == sb), differentCut);
+    }
+
+    static HashSet<string> Tokens(string s)
+    {
+        s = s.ToLowerInvariant().Replace("web-dl", "webdl").Replace("web dl", "webdl").Replace("blu-ray", "bluray").Replace("director's", "directors");
+        return Regex.Split(s, @"[^a-z0-9]+").Where(t => t.Length > 0).ToHashSet();
+    }
+
+    static int SourceOf(HashSet<string> tokens)
+    {
+        for (int i = 0; i < Sources.Length; i++) if (Sources[i].Any(tokens.Contains)) return i;
+        return -1;
+    }
+
+    // "Movie.2018.1080p.BluRay.x264-[YTS.AM]" → "yts"; YIFY and YTS are one group.
+    static string? GroupOf(string s)
+    {
+        var m = Group.Match(FileExt.Replace(s.Trim(), ""));
+        if (!m.Success) return null;
+        var g = m.Groups[1].Value.ToLowerInvariant();
+        if (g is "yify") g = "yts";
+        // Codecs and tags sometimes end a name without a group ("...-x264").
+        return g is "x264" or "x265" or "h264" or "h265" or "hevc" or "avc" or "dl" or "rip" ? null : g;
+    }
+}
+
 /// <summary>Thrown with a message that can be shown as is.</summary>
 public sealed class SubtitleException(string message) : Exception(message);
 

@@ -203,8 +203,8 @@ public partial class MainWindow
     void ShowJumpBox()
     {
         if (!_player.HasMedia) return;
-        JumpHint.Text = $"h:mm:ss, mm:ss or seconds  (now {Fmt.Time(_player.Mp.Time)} of {Fmt.Time(_player.Mp.Length)})";
-        JumpInput.Text = Fmt.Time(_player.Mp.Time);
+        JumpHint.Text = $"h:mm:ss, mm:ss or seconds  (now {Fmt.Time(_player.Time)} of {Fmt.Time(_player.Mp.Length)})";
+        JumpInput.Text = Fmt.Time(_player.Time);
         JumpBox.Visibility = Visibility.Visible;
         ShowChrome();
         JumpInput.Focus();
@@ -227,7 +227,7 @@ public partial class MainWindow
         if (ParseTime(JumpInput.Text) is not long ms) { JumpHint.Text = "Couldn't read that time. Try 1:23:45, 12:30 or 90."; return; }
         long len = _player.Mp.Length;
         if (len > 0) ms = Math.Clamp(ms, 0, len - 500);
-        _player.Mp.Time = ms;
+        _player.SeekTo(ms, immediate: true);
         JumpBox.Visibility = Visibility.Collapsed;
         ShowOsd($"Jumped to {Fmt.Time(ms)}");
     }

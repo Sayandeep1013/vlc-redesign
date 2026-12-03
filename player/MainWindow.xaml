@@ -181,6 +181,20 @@
                       <TextBlock x:Name="SubDelayValue" DockPanel.Dock="Right" Width="62" TextAlignment="Right" VerticalAlignment="Center" FontSize="13"/>
                       <Slider x:Name="SubDelaySlider" Minimum="-10" Maximum="10" SmallChange="0.05" LargeChange="0.5" ValueChanged="SubDelaySlider_ValueChanged"/>
                     </DockPanel>
+                    <!-- Fine steps; positive = subtitles later. -->
+                    <UniformGrid Columns="4" Margin="0,8,0,0">
+                      <Button Content="−1 s" Tag="-1000" Style="{StaticResource FlatButton}" Padding="0,5" Margin="0,0,4,0" Click="SubNudge_Click" ToolTip="Show subtitles 1 second earlier"/>
+                      <Button Content="−0.1 s" Tag="-100" Style="{StaticResource FlatButton}" Padding="0,5" Margin="2,0,2,0" Click="SubNudge_Click" ToolTip="Show subtitles 0.1 second earlier"/>
+                      <Button Content="+0.1 s" Tag="100" Style="{StaticResource FlatButton}" Padding="0,5" Margin="2,0,2,0" Click="SubNudge_Click" ToolTip="Show subtitles 0.1 second later"/>
+                      <Button Content="+1 s" Tag="1000" Style="{StaticResource FlatButton}" Padding="0,5" Margin="4,0,0,0" Click="SubNudge_Click" ToolTip="Show subtitles 1 second later"/>
+                    </UniformGrid>
+                    <TextBlock Text="Sync by ear" Foreground="{StaticResource TextDim}" FontSize="12" Margin="2,18,0,6"/>
+                    <UniformGrid Columns="2">
+                      <Button Content="I heard a line" Style="{StaticResource FlatButton}" Margin="0,0,4,0" Click="SubHeard_Click"/>
+                      <Button Content="Its subtitle showed" Style="{StaticResource FlatButton}" Margin="4,0,0,0" Click="SubSeen_Click"/>
+                    </UniformGrid>
+                    <TextBlock x:Name="SubSyncHint" Text="Click one when you hear a line, the other when its subtitle shows. Either order."
+                               Foreground="{StaticResource TextFaint}" FontSize="11.5" TextWrapping="Wrap" Margin="2,6,0,0"/>
                   </StackPanel>
 
                   <StackPanel x:Name="PaneAudio" Visibility="Collapsed">
