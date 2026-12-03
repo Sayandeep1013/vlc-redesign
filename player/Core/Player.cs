@@ -60,12 +60,6 @@ public sealed class Player : IDisposable
     public Player(VlcConfig cfg, Dispatcher ui)
     {
         _ui = ui;
-        _seekTimer = new DispatcherTimer(DispatcherPriority.Normal, ui) { Interval = TimeSpan.FromMilliseconds(SeekGapMs) };
-        _seekTimer.Tick += (_, _) =>
-        {
-            if (_seekDirty && _seekTarget >= 0) { _seekDirty = false; _seekSince = Environment.TickCount64; Mp.Time = _seekTarget; }
-            else _seekTimer.Stop();
-        };
         LibVLCSharp.Shared.Core.Initialize(cfg.InstallDir);
         // --no-ignore-config: load the user's vlcrc so their VLC preferences apply
         // (hardware decoding, audio output, subtitle font/encoding, languages, ...).
@@ -82,6 +76,12 @@ public sealed class Player : IDisposable
         Mp.Paused += (_, _) => _ui.BeginInvoke(() => StateChanged?.Invoke());
         Mp.Stopped += (_, _) => _ui.BeginInvoke(() => StateChanged?.Invoke());
         Mp.EncounteredError += (_, _) => _ui.BeginInvoke(() => StateChanged?.Invoke());
+        _seekTimer = new DispatcherTimer(DispatcherPriority.Normal, ui) { Interval = TimeSpan.FromMilliseconds(SeekGapMs) };
+        _seekTimer.Tick += (_, _) =>
+        {
+            if (_seekDirty && _seekTarget >= 0) { _seekDirty = false; _seekSince = Environment.TickCount64; Mp.Time = _seekTarget; }
+            else _seekTimer.Stop();
+        };
     }
 
     public QueueItem? CurrentItem => Current >= 0 && Current < Queue.Count ? Queue[Current] : null;
