@@ -200,7 +200,11 @@ No. It only **reads** your `vlcrc` (hotkeys, jump sizes, volume, snapshot folder
 - Downloaded subtitles: next to the video, or `%LOCALAPPDATA%\VLC-Redesign\Subtitles` when that folder is read-only
 - Error log: `%TEMP%\vlc-redesign-player.log`
 
-It collects no data and has no telemetry. It only goes online by itself when you search for subtitles; see [PRIVACY.md](PRIVACY.md).
+It collects no data and has no telemetry. By itself it only goes online to check for a new version once a day (you can turn that off), and when you search for subtitles; see [PRIVACY.md](PRIVACY.md).
+
+#### How do I update?
+
+VLC Redesign checks GitHub for a new release once a day. When there is one, a notice appears under the top bar: *Download* opens the release page; download the new exe and put it in place of the old one (same name, same folder, so the Start menu and *Open with* keep working). `⋯` → *Check for Updates…* checks right away, and `⋯` → *Check for updates automatically* turns the daily check off. Versions before 1.3.2 don't check, so get those updates from the [releases page](https://github.com/Sayandeep1013/vlc-redesign/releases/latest).
 
 #### Something's wrong. How do I report it?
 
@@ -238,6 +242,7 @@ Online subtitle search needs an [OpenSubtitles API key](https://www.opensubtitle
 | `player/Core/Waveform.cs` | Decodes audio with libVLC into peaks for the waveform seek bar |
 | `player/Core/ShellIntegration.cs` | Explorer *Open with* registration (HKCU) and the Start menu shortcut |
 | `player/Core/OpenSubtitles.cs`, `player/MainWindow.Subtitles.cs` | Online subtitle search: the OpenSubtitles API, file-name parsing, the file hash and the panel |
+| `player/Core/UpdateCheck.cs`, `player/MainWindow.Update.cs` | The daily check for a newer GitHub release and the notice under the top bar |
 | `player/UI/Controls.cs` | Seek bar (incl. waveform and preview card), cone volume, icons |
 
 </details>

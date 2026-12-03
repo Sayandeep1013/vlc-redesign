@@ -101,6 +101,7 @@ public partial class MainWindow : Window
         UpdateTooltips();
         UpdateQueueHeader();
         InitTools();
+        InitUpdates();
     }
 
     // ------------------------------------------------------------------ window
@@ -221,6 +222,9 @@ public partial class MainWindow : Window
             case "subsave": { var path = SaveSubtitle(File.ReadAllBytes(arg), "x.srt", "en"); AddSubtitle(path); File.WriteAllText(Environment.GetEnvironmentVariable("VLC_REDESIGN_DEBUG") + ".saved", path); break; }
             case "subparse": File.AppendAllText(Environment.GetEnvironmentVariable("VLC_REDESIGN_DEBUG") + ".parse", $"{arg} => {SubtitleQuery.Parse(arg)}{Environment.NewLine}"); break;
             case "do": Do(arg, "Test"); break;
+            // Updates: "updatecheck" asks GitHub like the menu does; "updatefake 9.9.9" shows the notice.
+            case "updatecheck": _ = CheckForUpdatesAsync(manual: true); break;
+            case "updatefake": ShowUpdate(new UpdateInfo(Version.Parse(arg), UpdateCheck.ReleasesPage), manual: true); break;
             case "url": ShowUrlBox(); break;
             case "closeurl": UrlBox.Visibility = Visibility.Collapsed; break;
             case "fs": ToggleFullscreen(); break;
@@ -591,7 +595,7 @@ public partial class MainWindow : Window
 
     bool CanAutoHide() =>
         !_pinChrome && !_musicMode && _player.Mp.IsPlaying && Side.Visibility != Visibility.Visible && UrlBox.Visibility != Visibility.Visible && JumpBox.Visibility != Visibility.Visible &&
-        !AnyMenuOpen && !TopBar.IsMouseOver && !BottomBar.IsMouseOver && !Dock.IsMouseOver && Mouse.LeftButton != MouseButtonState.Pressed;
+        !AnyMenuOpen && !TopBar.IsMouseOver && !BottomBar.IsMouseOver && !Dock.IsMouseOver && !UpdateBanner.IsMouseOver && Mouse.LeftButton != MouseButtonState.Pressed;
 
     void ShowChrome()
     {
@@ -1302,7 +1306,12 @@ public partial class MainWindow : Window
             }
             catch (Exception ex) { App.LogError(ex); ShowOsd("Couldn't update the Start menu"); }
         }, "", "Pin"));
-        m.Items.Add(Item("About", () => ShowOsd($"VLC Redesign · libVLC {_player.LibVlc.Version.Split(' ')[0]} · design by Juxtopposed"), "", "Info"));
+        if (!ShellIntegration.IsPackaged)
+        {
+            m.Items.Add(Item("Check for Updates…", () => _ = CheckForUpdatesAsync(manual: true), "", "Download"));
+            m.Items.Add(Item("Check for updates automatically", ToggleAutoUpdate, isChecked: _settings.CheckForUpdates));
+        }
+        m.Items.Add(Item("About", () => ShowOsd($"VLC Redesign {UpdateCheck.Current.ToString(3)} · libVLC {_player.LibVlc.Version.Split(' ')[0]} · design by Juxtopposed"), "", "Info"));
         m.Items.Add(Item("Quit", Close, _keys.Label("quit"), "Quit"));
         return m;
     }

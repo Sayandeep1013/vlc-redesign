@@ -24,6 +24,14 @@ public sealed class AppSettings
     public string OpenSubtitlesUser { get; set; } = "";
     /// <summary>The account password, encrypted for this Windows user (DPAPI), base64.</summary>
     public string OpenSubtitlesPassword { get; set; } = "";
+    // Update check (GitHub releases), at most once a day.
+    public bool CheckForUpdates { get; set; } = true;
+    public DateTime LastUpdateCheck { get; set; }
+    /// <summary>Newest version seen on GitHub, so the notice shows again without going online.</summary>
+    public string LatestVersion { get; set; } = "";
+    public string LatestVersionUrl { get; set; } = "";
+    /// <summary>A version the user chose to skip ("Skip this version").</summary>
+    public string SkippedVersion { get; set; } = "";
 
     // VLC_REDESIGN_SETTINGS points test runs at a scratch file so they never touch real settings.
     static string FilePath => Environment.GetEnvironmentVariable("VLC_REDESIGN_SETTINGS") is { Length: > 0 } custom ? custom : Path.Combine(
