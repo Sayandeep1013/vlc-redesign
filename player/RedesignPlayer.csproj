@@ -22,6 +22,11 @@
     <Copyright>Code: MIT. Design: Juxtopposed, CC BY 4.0.</Copyright>
   </PropertyGroup>
 
+  <!-- The updater downloads the same variant it is: a self-contained publish defines SELF_CONTAINED. -->
+  <PropertyGroup Condition="'$(SelfContained)' == 'true'">
+    <DefineConstants>$(DefineConstants);SELF_CONTAINED</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <!-- Uses the libvlc that ships with the installed VLC (found at runtime), so no
          VideoLAN.LibVLC.Windows package: same engine, same plugins, same version. -->

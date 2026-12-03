@@ -128,6 +128,9 @@ public sealed class Player : IDisposable
         return new QueueItem { Mrl = p, Name = name };
     }
 
+    /// <summary>Where the next item played starts, in ms (used once; restarting after an update).</summary>
+    public long StartNextAt { get; set; }
+
     public void PlayAt(int i)
     {
         if (i < 0 || i >= Queue.Count) return;
@@ -139,6 +142,7 @@ public sealed class Player : IDisposable
         item.IsCurrent = true;
         bool isUrl = Uri.TryCreate(item.Mrl, UriKind.Absolute, out var u) && !u.IsFile;
         using var media = isUrl ? new Media(LibVlc, u!) : new Media(LibVlc, item.Mrl, FromType.FromPath);
+        if (StartNextAt > 0) { media.AddOption(FormattableString.Invariant($":start-time={StartNextAt / 1000.0:0.###}")); StartNextAt = 0; }
         Mp.Play(media);
         MediaChanged?.Invoke();
     }

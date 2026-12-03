@@ -133,6 +133,9 @@ public partial class MainWindow : Window
         DarkenVideoWindows();
         Video.MediaPlayer = _player.Mp;
         var files = _startupArgs.Where(a => !a.StartsWith("--")).ToList();
+        // "--start-ms=N": pick up where the last run stopped (restart after an update).
+        if (_startupArgs.FirstOrDefault(a => a.StartsWith("--start-ms=")) is { } sm && long.TryParse(sm["--start-ms=".Length..], out var startMs))
+            _player.StartNextAt = startMs;
         if (files.Count > 0) _player.ReplaceQueue(files);
         _tick.Start();
         UpdateUi();
@@ -225,6 +228,10 @@ public partial class MainWindow : Window
             // Updates: "updatecheck" asks GitHub like the menu does; "updatefake 9.9.9" shows the notice.
             case "updatecheck": _ = CheckForUpdatesAsync(manual: true); break;
             case "updatefake": ShowUpdate(new UpdateInfo(Version.Parse(arg), UpdateCheck.ReleasesPage), manual: true); break;
+            case "updateinstall": UpdateInstall_Click(this, new RoutedEventArgs()); break;
+            case "updaterestart": UpdateRestart_Click(this, new RoutedEventArgs()); break;
+            case "updatestate": File.WriteAllText(Environment.GetEnvironmentVariable("VLC_REDESIGN_DEBUG") + ".out",
+                $"version={UpdateCheck.Current.ToString(3)} selfContained={UpdateCheck.SelfContained} banner={UpdateBanner.Visibility} text={UpdateText.Text} state={_updateState}"); break;
             case "url": ShowUrlBox(); break;
             case "closeurl": UrlBox.Visibility = Visibility.Collapsed; break;
             case "fs": ToggleFullscreen(); break;

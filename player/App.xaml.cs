@@ -21,6 +21,8 @@ public partial class App : Application
             Shutdown(0);
             return;
         }
+        // The exe an update replaced (it was still running then).
+        if (!Core.ShellIntegration.IsPackaged) Core.UpdateCheck.CleanUp();
         DispatcherUnhandledException += (_, ex) =>
         {
             LogError(ex.Exception);

@@ -132,11 +132,19 @@
                 Padding="14,6,6,6" Effect="{StaticResource Shadow}">
           <StackPanel Orientation="Horizontal">
             <ui:IconView Data="{StaticResource Icon.Download}" Size="16" Foreground="{StaticResource Accent}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-            <TextBlock x:Name="UpdateText" FontSize="12.5" Foreground="{StaticResource IconHi}" VerticalAlignment="Center"/>
-            <Button Content="Download" Style="{StaticResource FlatButton}" Background="{StaticResource Accent}" Foreground="#111111"
-                    Padding="12,5" Margin="14,0,2,0" Click="UpdateDownload_Click"/>
-            <Button Content="Skip this version" Style="{StaticResource TextButton}" VerticalAlignment="Center" Margin="4,0,0,0" Click="UpdateSkip_Click"/>
-            <Button Style="{StaticResource IconButton}" Width="28" Height="28" ToolTip="Not now" Click="UpdateLater_Click">
+            <Grid VerticalAlignment="Center" MinWidth="190">
+              <TextBlock x:Name="UpdateText" FontSize="12.5" Foreground="{StaticResource IconHi}"/>
+              <!-- Download progress, under the text. -->
+              <Border x:Name="UpdateProgress" Visibility="Collapsed" Height="3" CornerRadius="1.5" Background="#333333" VerticalAlignment="Bottom" Margin="0,0,0,-7">
+                <Border x:Name="UpdateProgressFill" Background="{StaticResource Accent}" CornerRadius="1.5" HorizontalAlignment="Stretch" RenderTransformOrigin="0,0.5">
+                  <Border.RenderTransform><ScaleTransform x:Name="UpdateProgressScale" ScaleX="0"/></Border.RenderTransform>
+                </Border>
+              </Border>
+            </Grid>
+            <Button x:Name="UpdateMain" Content="Update" Style="{StaticResource FlatButton}" Background="{StaticResource Accent}" Foreground="#111111"
+                    Padding="12,5" Margin="14,0,2,0" Click="UpdateMain_Click"/>
+            <Button x:Name="UpdateSkip" Content="Skip this version" Style="{StaticResource TextButton}" VerticalAlignment="Center" Margin="4,0,0,0" Click="UpdateSkip_Click"/>
+            <Button x:Name="UpdateClose" Style="{StaticResource IconButton}" Width="28" Height="28" ToolTip="Not now" Click="UpdateLater_Click">
               <ui:IconView Data="{StaticResource Icon.Close}" Size="14"/>
             </Button>
           </StackPanel>

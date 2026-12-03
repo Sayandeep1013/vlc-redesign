@@ -204,7 +204,9 @@ It collects no data and has no telemetry. By itself it only goes online to check
 
 #### How do I update?
 
-VLC Redesign checks GitHub for a new release once a day. When there is one, a notice appears under the top bar: *Download* opens the release page; download the new exe and put it in place of the old one (same name, same folder, so the Start menu and *Open with* keep working). `⋯` → *Check for Updates…* checks right away, and `⋯` → *Check for updates automatically* turns the daily check off. Versions before 1.3.2 don't check, so get those updates from the [releases page](https://github.com/Sayandeep1013/vlc-redesign/releases/latest).
+From inside the app. VLC Redesign checks GitHub for a new release once a day; when there is one, a notice appears under the top bar. Press *Update*: it downloads the new version, checks it against the release's checksums and installs it in place of the old one (same name, same folder, so the Start menu and *Open with* keep working). Then *Restart now* reopens what you were watching at the same spot. `⋯` → *Check for Updates…* checks right away, and `⋯` → *Check for updates automatically* turns the daily check off. If VLC Redesign is in a folder it can't write to (such as Program Files), *Update* opens the release page instead.
+
+Versions before 1.3.2 can't update themselves: download 1.3.2 or later once from the [releases page](https://github.com/Sayandeep1013/vlc-redesign/releases/latest), and later updates are in-app.
 
 #### Something's wrong. How do I report it?
 
@@ -242,7 +244,7 @@ Online subtitle search needs an [OpenSubtitles API key](https://www.opensubtitle
 | `player/Core/Waveform.cs` | Decodes audio with libVLC into peaks for the waveform seek bar |
 | `player/Core/ShellIntegration.cs` | Explorer *Open with* registration (HKCU) and the Start menu shortcut |
 | `player/Core/OpenSubtitles.cs`, `player/MainWindow.Subtitles.cs` | Online subtitle search: the OpenSubtitles API, file-name parsing, the file hash and the panel |
-| `player/Core/UpdateCheck.cs`, `player/MainWindow.Update.cs` | The daily check for a newer GitHub release and the notice under the top bar |
+| `player/Core/UpdateCheck.cs`, `player/MainWindow.Update.cs` | Updates: the daily check for a newer GitHub release, download, checksum, swapping the exe, and the notice under the top bar |
 | `player/UI/Controls.cs` | Seek bar (incl. waveform and preview card), cone volume, icons |
 
 </details>
